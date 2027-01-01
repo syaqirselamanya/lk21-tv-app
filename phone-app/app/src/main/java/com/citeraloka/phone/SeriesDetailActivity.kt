@@ -214,7 +214,7 @@ class SeriesDetailActivity : Activity() {
         val topVignette = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#CC031117"), Color.TRANSPARENT)
+                intArrayOf(Color.parseColor("#CC000000"), Color.TRANSPARENT)
             )
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -228,9 +228,9 @@ class SeriesDetailActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(
-                    Color.parseColor("#FF031117"),
-                    Color.parseColor("#EB031117"),
-                    Color.parseColor("#AD031117"),
+                    Color.parseColor("#FF000000"),
+                    Color.parseColor("#EB000000"),
+                    Color.parseColor("#AD000000"),
                     Color.TRANSPARENT
                 )
             )
@@ -250,7 +250,7 @@ class SeriesDetailActivity : Activity() {
             minimumHeight = 0
             minWidth = 0
             minimumWidth = 0
-            background = createRoundedBg("#D9071F29", MainActivity.BORDER_SUBTLE_TEAL, 1, 24)
+            background = createRoundedBg("#D90A0A0A", MainActivity.BORDER_SUBTLE_TEAL, 1, 24)
             setPadding(dp(13), dp(9), dp(13), dp(9))
             UiIcons.attachIcon(this, UiIcons.Type.BACK, sizeDp = 16, paddingDp = 0, colorInt = Color.parseColor(MainActivity.TEXT_PRIMARY))
             layoutParams = FrameLayout.LayoutParams(
@@ -321,7 +321,7 @@ class SeriesDetailActivity : Activity() {
         heroPlotView = TextView(this).apply {
             text = plot.ifBlank { "Loading series synopsis..." }
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#D5F5F0"))
+            setTextColor(Color.parseColor("#E5E7EB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             maxLines = 4
             ellipsize = TextUtils.TruncateAt.END
@@ -371,7 +371,7 @@ class SeriesDetailActivity : Activity() {
 
     private fun renderHeroBadges(seasonCount: Int, epCount: Int) {
         heroBadgeRow.removeAllViews()
-        heroBadgeRow.addView(createPillBadge("SERIES", MainActivity.ACCENT_TEAL, "#CC071F29", MainActivity.ACCENT_TEAL_DARK))
+        heroBadgeRow.addView(createPillBadge("SERIES", MainActivity.ACCENT_TEAL, "#CC0A0A0A", MainActivity.ACCENT_TEAL_DARK))
         if (seasonCount > 0) {
             val sWord = if (seasonCount == 1) "SEASON" else "SEASONS"
             heroBadgeRow.addView(createPillBadge("$seasonCount $sWord", MainActivity.TEXT_PRIMARY, MainActivity.BG_CARD_TEAL, MainActivity.BORDER_SUBTLE_TEAL))
@@ -380,7 +380,7 @@ class SeriesDetailActivity : Activity() {
             heroBadgeRow.addView(createPillBadge("$epCount EP", MainActivity.TEXT_PRIMARY, MainActivity.BG_CARD_TEAL, MainActivity.BORDER_SUBTLE_TEAL))
         }
         if (rating.isNotBlank()) {
-            heroBadgeRow.addView(createPillBadge("IMDb $rating", "#FACC15", "#D904151F", MainActivity.BORDER_SUBTLE_TEAL))
+            heroBadgeRow.addView(createPillBadge("IMDb $rating", "#FACC15", "#D9000000", MainActivity.BORDER_SUBTLE_TEAL))
         }
     }
 
@@ -514,13 +514,13 @@ class SeriesDetailActivity : Activity() {
             isEnabled = lkAvail
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = if (isSel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            setTextColor(Color.parseColor(if (isSel) MainActivity.TEXT_PRIMARY else "#8AB8C2"))
+            setTextColor(Color.parseColor(if (isSel) MainActivity.TEXT_PRIMARY else "#9CA3AF"))
             minHeight = 0
             minimumHeight = 0
             background = if (isSel) {
                 createRoundedBg("#2600D4B2", MainActivity.ACCENT_TEAL, 2, 24)
             } else {
-                createRoundedBg("#140B2B38", "#00000000", 0, 24)
+                createRoundedBg("#1F181818", "#00000000", 0, 24)
             }
             setPadding(dp(12), dp(7), dp(12), dp(7))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -542,13 +542,13 @@ class SeriesDetailActivity : Activity() {
             isEnabled = w32Avail
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = if (isSel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            setTextColor(Color.parseColor(if (isSel) MainActivity.TEXT_PRIMARY else "#8AB8C2"))
+            setTextColor(Color.parseColor(if (isSel) MainActivity.TEXT_PRIMARY else "#9CA3AF"))
             minHeight = 0
             minimumHeight = 0
             background = if (isSel) {
                 createRoundedBg("#2600D4B2", MainActivity.ACCENT_TEAL, 2, 24)
             } else {
-                createRoundedBg("#140B2B38", "#00000000", 0, 24)
+                createRoundedBg("#1F181818", "#00000000", 0, 24)
             }
             setPadding(dp(12), dp(7), dp(12), dp(7))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -674,7 +674,7 @@ class SeriesDetailActivity : Activity() {
                 btn.typeface = Typeface.DEFAULT_BOLD
                 btn.background = createRoundedBg("#2600D4B2", MainActivity.ACCENT_TEAL, 2, 24)
             } else {
-                btn.setTextColor(Color.parseColor("#8AB8C2"))
+                btn.setTextColor(Color.parseColor("#9CA3AF"))
                 btn.typeface = Typeface.DEFAULT
                 btn.background = createRoundedBg("#00000000", "#00000000", 0, 24)
             }
@@ -841,12 +841,42 @@ class SeriesDetailActivity : Activity() {
     }
 
     private fun playEpisode(ep: EpisodeItem) {
-        val defaultServer = if (Watch32Scraper.isWatch32Uri(ep.url)) "Cinezo (No Ads)" else "P2P Direct"
+        val tmdbId = Watch32Scraper.extractTmdbIdFromUri(ep.url).takeIf { it > 0 }
+            ?: watch32SeriesDetail?.url?.let { Watch32Scraper.extractTmdbIdFromUri(it) }
+            ?: 0
+        val mirrors = mutableListOf<MirrorItem>()
+        if (Watch32Scraper.isWatch32Uri(ep.url) && tmdbId > 0) {
+            mirrors.addAll(
+                Watch32Scraper.buildMirrors(
+                    tmdbId = tmdbId,
+                    isSeries = true,
+                    season = ep.seasonNumber,
+                    episode = ep.episodeNumber
+                )
+            )
+        }
+        val customMirrors = com.citeraloka.phone.domains.CustomServerManager.buildMirrors(
+            context = this,
+            tmdbId = tmdbId,
+            isSeries = true,
+            season = ep.seasonNumber,
+            episode = ep.episodeNumber,
+            title = seriesTitle
+        )
+        customMirrors.forEach { cm ->
+            if (mirrors.none { it.embedUrl == cm.embedUrl }) mirrors.add(cm)
+        }
+        val defaultServer = if (Watch32Scraper.isWatch32Uri(ep.url)) {
+            mirrors.firstOrNull()?.name ?: "W32 • Cinezo (No Ads)"
+        } else {
+            "P2P Direct"
+        }
         launchPlayer(
             epUrl = ep.url,
             epLabel = ep.label,
-            embedUrl = "",
-            serverName = defaultServer
+            embedUrl = if (Watch32Scraper.isWatch32Uri(ep.url)) mirrors.firstOrNull()?.embedUrl ?: "" else "",
+            serverName = defaultServer,
+            mirrors = mirrors
         )
     }
 

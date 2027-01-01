@@ -96,6 +96,18 @@ object Watch32Scraper {
     fun isWatch32Uri(url: String): Boolean =
         url.startsWith("watch32://") || url.contains("watch32.site")
 
+    fun extractTmdbIdFromUri(uri: String): Int {
+        if (uri.isBlank()) return 0
+        val regex = Regex("""(?:watch32://|https?://(?:www\.)?watch32\.site/(?:play/)?)(?:tv|movie)/(\d+)""")
+        return regex.find(uri)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    }
+
+    fun lookupTmdbId(rawTitle: String, preferSeries: Boolean): Int {
+        val (cleanTitle, yearHint) = extractCleanTitleAndYear(rawTitle)
+        if (cleanTitle.isBlank()) return 0
+        return searchBestTmdbMatch(cleanTitle, yearHint, preferSeries)?.first ?: 0
+    }
+
     fun isWatch32EmbedUrl(url: String): Boolean {
         val lower = url.lowercase(Locale.ROOT)
         return WATCH32_EMBED_HOSTS.any { lower.contains(it) }

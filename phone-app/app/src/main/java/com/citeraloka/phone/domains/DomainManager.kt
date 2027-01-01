@@ -70,31 +70,37 @@ object DomainManager {
     fun getDomainStatusBadge(context: Context): String {
         val lk = isLk21Enabled(context)
         val w32 = isWatch32Enabled(context)
-        return when {
+        val customCount = CustomServerManager.getEnabledServers(context).size
+        val base = when {
             lk && w32 -> "BOTH"
             w32 -> "W32"
             else -> "LK21"
         }
+        return if (customCount > 0) "$base + $customCount CUSTOM" else base
     }
 
     fun getDomainButtonLabel(context: Context): String {
         val lk = isLk21Enabled(context)
         val w32 = isWatch32Enabled(context)
-        return when {
+        val customCount = CustomServerManager.getEnabledServers(context).size
+        val base = when {
             lk && w32 -> "DOMAIN: LK21 + W32"
             w32 -> "DOMAIN: WATCH32"
             else -> "DOMAIN: LK21"
         }
+        return if (customCount > 0) "$base + $customCount" else base
     }
 
     fun getActiveStatusLabel(context: Context): String {
         val lk = isLk21Enabled(context)
         val w32 = isWatch32Enabled(context)
-        return when {
+        val customCount = CustomServerManager.getEnabledServers(context).size
+        val base = when {
             lk && w32 -> "LK21 + WATCH32"
             w32 -> "WATCH32.SITE"
             else -> "LK21"
         }
+        return if (customCount > 0) "$base + $customCount CUSTOM" else base
     }
 
     fun fetchCatalog(
@@ -111,6 +117,7 @@ object DomainManager {
         path: String,
         page: Int
     ): List<MediaItem> {
+        CustomServerManager.syncTrustedHosts(context)
         val lkEnabled = isLk21Enabled(context)
         val w32Enabled = isWatch32Enabled(context)
 
@@ -216,7 +223,12 @@ object DomainManager {
         lkDetail: MediaDetail?,
         w32Detail: MediaDetail?,
         useLk21: Boolean,
-        useWatch32: Boolean
+        useWatch32: Boolean,
+        context: Context? = null,
+        title: String = "",
+        isSeries: Boolean = false,
+        season: Int = 1,
+        episode: Int = 1
     ): List<MirrorItem> {
         val result = mutableListOf<MirrorItem>()
         if (useLk21 && lkDetail != null) {
@@ -235,14 +247,61 @@ object DomainManager {
                 }
             }
         }
+        if (context != null) {
+            val tmdbId = w32Detail?.url?.let { com.citeraloka.phone.Watch32Scraper.extractTmdbIdFromUri(it) } ?: 0
+            val effectiveTitle = title.ifBlank { w32Detail?.title ?: lkDetail?.title ?: "" }
+            val customMirrors = CustomServerManager.buildMirrors(
+                context = context,
+                tmdbId = tmdbId,
+                isSeries = isSeries,
+                season = season,
+                episode = episode,
+                title = effectiveTitle
+            )
+            customMirrors.forEach { cm ->
+                if (result.none { it.embedUrl == cm.embedUrl }) {
+                    result.add(cm)
+                }
+            }
+        }
         return result
     }
 
-    fun resolveStream(embedUrl: String, serverName: String): ResolvedStream {
+    fun resolveStream(embedUrl: String, serverName: String, context: Context? = null): ResolvedStream {
+        if (serverName.startsWith("CUSTOM", ignoreCase = true) ||
+            (context != null && CustomServerManager.isCustomServerUrl(context, embedUrl))
+        ) {
+            return CustomServerManager.resolveStream(embedUrl, serverName)
+        }
         return if (Watch32Domain.isWatch32EmbedUrl(embedUrl)) {
             Watch32Domain.resolveStream(embedUrl, serverName)
         } else {
             Lk21Domain.resolveStream(embedUrl, serverName)
+        }
+    }
+
+    fun isStreamReachable(url: String, referer: String = ""): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 4500
+                readTimeout = 4500
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+                )
+                setRequestProperty("Range", "bytes=0-256")
+                if (referer.isNotBlank()) {
+                    setRequestProperty("Referer", referer)
+                }
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            code in 200..405
+        } catch (_: Exception) {
+            false
         }
     }
 

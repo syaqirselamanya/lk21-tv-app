@@ -222,11 +222,11 @@ class SeriesDetailActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(
-                    Color.parseColor("#FF031117"),
-                    Color.parseColor("#FA031117"),
-                    Color.parseColor("#CC031117"),
-                    Color.parseColor("#55031117"),
-                    Color.parseColor("#12031117")
+                    Color.parseColor("#FF000000"),
+                    Color.parseColor("#FA000000"),
+                    Color.parseColor("#CC000000"),
+                    Color.parseColor("#55000000"),
+                    Color.parseColor("#12000000")
                 )
             )
             layoutParams = FrameLayout.LayoutParams(
@@ -241,8 +241,8 @@ class SeriesDetailActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(
-                    Color.parseColor("#FF031117"),
-                    Color.parseColor("#A6031117"),
+                    Color.parseColor("#FF000000"),
+                    Color.parseColor("#A6000000"),
                     Color.TRANSPARENT
                 )
             )
@@ -337,7 +337,7 @@ class SeriesDetailActivity : Activity() {
 
         heroPlotView = TextView(this).apply {
             text = plot.ifBlank { "Loading series synopsis..." }
-            setTextColor(Color.parseColor("#D5F5F0"))
+            setTextColor(Color.parseColor("#E5E7EB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             maxLines = 4
             ellipsize = TextUtils.TruncateAt.END
@@ -374,7 +374,7 @@ class SeriesDetailActivity : Activity() {
 
     private fun renderHeroBadges(seasonCount: Int, epCount: Int) {
         heroBadgeRow.removeAllViews()
-        heroBadgeRow.addView(createPillBadge("SERIES", MainActivity.ACCENT_TEAL, "#CC071F29", MainActivity.ACCENT_TEAL_DARK))
+        heroBadgeRow.addView(createPillBadge("SERIES", MainActivity.ACCENT_TEAL, "#CC0A0A0A", MainActivity.ACCENT_TEAL_DARK))
         if (seasonCount > 0) {
             val sWord = if (seasonCount == 1) "SEASON" else "SEASONS"
             heroBadgeRow.addView(createPillBadge("$seasonCount $sWord", MainActivity.TEXT_PRIMARY, MainActivity.BG_CARD_TEAL, MainActivity.BORDER_SUBTLE_TEAL))
@@ -384,10 +384,10 @@ class SeriesDetailActivity : Activity() {
             heroBadgeRow.addView(createPillBadge("$epCount $eWord", MainActivity.TEXT_PRIMARY, MainActivity.BG_CARD_TEAL, MainActivity.BORDER_SUBTLE_TEAL))
         }
         if (rating.isNotBlank()) {
-            heroBadgeRow.addView(createPillBadge("IMDb $rating", "#FACC15", "#D904151F", MainActivity.BORDER_SUBTLE_TEAL))
+            heroBadgeRow.addView(createPillBadge("IMDb $rating", "#FACC15", "#D9000000", MainActivity.BORDER_SUBTLE_TEAL))
         }
         if (source.isNotBlank()) {
-            heroBadgeRow.addView(createPillBadge(source.uppercase(), MainActivity.TEXT_SECONDARY, "#CC061C24", MainActivity.BORDER_SUBTLE_TEAL))
+            heroBadgeRow.addView(createPillBadge(source.uppercase(), MainActivity.TEXT_SECONDARY, "#CC121212", MainActivity.BORDER_SUBTLE_TEAL))
         }
     }
 
@@ -621,7 +621,7 @@ class SeriesDetailActivity : Activity() {
                 btn.scaleY = 1.0f
             }
             else -> {
-                btn.setTextColor(Color.parseColor("#8AB8C2"))
+                btn.setTextColor(Color.parseColor("#9CA3AF"))
                 btn.typeface = Typeface.DEFAULT
                 btn.background = createRoundedBg("#00000000", "#00000000", 0, 24)
                 btn.scaleX = 1.0f
@@ -665,7 +665,7 @@ class SeriesDetailActivity : Activity() {
                 }
                 setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.background = createRoundedBg("#103B4C", MainActivity.ACCENT_TEAL, 2, 10)
+                        v.background = createRoundedBg("#1F1F1F", MainActivity.ACCENT_TEAL, 2, 10)
                         v.scaleX = 1.015f
                         v.scaleY = 1.015f
                         playPill.setTextColor(Color.parseColor(MainActivity.BG_DEEP_TEAL))
@@ -735,7 +735,7 @@ class SeriesDetailActivity : Activity() {
             if (historyItem != null) {
                 val pct = historyItem.progressPercent.coerceIn(6, 100)
                 val progBg = View(this).apply {
-                    setBackgroundColor(Color.parseColor("#B3031117"))
+                    setBackgroundColor(Color.parseColor("#B3000000"))
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         dp(4),
@@ -816,10 +816,22 @@ class SeriesDetailActivity : Activity() {
             val tmdbId = Regex("""(?:tv|movie)/(\d+)""").find(ep.url)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: Regex("""\b(\d{3,8})\b""").find(ep.url)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: 0
-            val mirrors = if (tmdbId > 0) {
-                Watch32Domain.buildEpisodeMirrors(tmdbId, season = ep.seasonNumber, episode = ep.episodeNumber)
-            } else {
-                emptyList()
+            val mirrors = mutableListOf<MirrorItem>()
+            if (tmdbId > 0) {
+                mirrors.addAll(
+                    Watch32Domain.buildEpisodeMirrors(tmdbId, season = ep.seasonNumber, episode = ep.episodeNumber)
+                )
+            }
+            val customMirrors = com.lk21tv.app.domains.CustomServerManager.buildMirrors(
+                context = this,
+                tmdbId = tmdbId,
+                isSeries = true,
+                season = ep.seasonNumber,
+                episode = ep.episodeNumber,
+                title = seriesTitle
+            )
+            customMirrors.forEach { cm ->
+                if (mirrors.none { it.embedUrl == cm.embedUrl }) mirrors.add(cm)
             }
             launchPlayer(
                 epUrl = ep.url,
@@ -829,11 +841,21 @@ class SeriesDetailActivity : Activity() {
                 mirrors = mirrors
             )
         } else {
+            val tmdbId = watch32SeriesDetail?.url?.let { Watch32Scraper.extractTmdbIdFromUri(it) } ?: 0
+            val customMirrors = com.lk21tv.app.domains.CustomServerManager.buildMirrors(
+                context = this,
+                tmdbId = tmdbId,
+                isSeries = true,
+                season = ep.seasonNumber,
+                episode = ep.episodeNumber,
+                title = seriesTitle
+            )
             launchPlayer(
                 epUrl = ep.url,
                 epLabel = ep.label,
                 embedUrl = "",
-                serverName = "P2P Direct"
+                serverName = "P2P Direct",
+                mirrors = customMirrors
             )
         }
     }
@@ -873,13 +895,13 @@ class SeriesDetailActivity : Activity() {
     }
 
     private fun createTvActionButton(label: String, isPrimary: Boolean, onClick: () -> Unit): Button {
-        val normalBg = if (isPrimary) "#1F00D4B2" else "#22071F29"
+        val normalBg = if (isPrimary) "#1F00D4B2" else "#22141414"
         val normalBorder = if (isPrimary) MainActivity.ACCENT_TEAL else "#00000000"
         val normalStroke = if (isPrimary) 1 else 0
         return Button(this).apply {
             text = label
             isAllCaps = true
-            setTextColor(Color.parseColor(if (isPrimary) MainActivity.TEXT_PRIMARY else "#8AB8C2"))
+            setTextColor(Color.parseColor(if (isPrimary) MainActivity.TEXT_PRIMARY else "#9CA3AF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             letterSpacing = 0.05f
@@ -906,7 +928,7 @@ class SeriesDetailActivity : Activity() {
                     btn.scaleX = 1.04f
                     btn.scaleY = 1.04f
                 } else {
-                    val c = Color.parseColor(if (isPrimary) MainActivity.TEXT_PRIMARY else "#8AB8C2")
+                    val c = Color.parseColor(if (isPrimary) MainActivity.TEXT_PRIMARY else "#9CA3AF")
                     btn.setTextColor(c)
                     UiIcons.syncIconTint(btn, c)
                     btn.typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT

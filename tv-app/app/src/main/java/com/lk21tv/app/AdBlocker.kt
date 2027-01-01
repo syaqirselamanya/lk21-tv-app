@@ -67,9 +67,28 @@ object AdBlocker {
         "seiklasnya.css"
     )
 
+    private val customTrustedHosts = java.util.concurrent.CopyOnWriteArraySet<String>()
+
+    fun setCustomTrustedHosts(hosts: Collection<String>) {
+        customTrustedHosts.clear()
+        hosts.forEach { h ->
+            val clean = h.trim().lowercase().removePrefix("www.")
+            if (clean.isNotBlank()) customTrustedHosts.add(clean)
+        }
+    }
+
+    private fun isCustomTrustedHost(host: String): Boolean {
+        val clean = host.lowercase().removePrefix("www.")
+        return customTrustedHosts.any { saved -> clean == saved || clean.endsWith(".$saved") }
+    }
+
     fun shouldBlockRequest(request: WebResourceRequest): Boolean {
         val url = request.url.toString().lowercase()
         val host = request.url.host?.lowercase() ?: return false
+
+        if (isCustomTrustedHost(host)) {
+            return false
+        }
 
         if (BLOCKED_HOST_KEYWORDS.any { host.contains(it.lowercase()) }) {
             return true
@@ -137,8 +156,8 @@ object AdBlocker {
         }
         val host = parsed.host?.lowercase() ?: return false
 
-        // Sentiasa benarkan host pemain video yang dipercayai
-        if (TRUSTED_PLAYER_HOSTS.any { host.contains(it) }) {
+        // Sentiasa benarkan host tersuai pengguna & host pemain video yang dipercayai
+        if (isCustomTrustedHost(host) || TRUSTED_PLAYER_HOSTS.any { host.contains(it) }) {
             return true
         }
 

@@ -24,9 +24,12 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.*
 import android.widget.*
+import com.citeraloka.phone.domains.CustomServerManager
 import com.citeraloka.phone.domains.DomainManager
 import com.citeraloka.phone.domains.lk21.Lk21Domain
 import com.citeraloka.phone.domains.watch32.Watch32Domain
+import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 class PlayerActivity : Activity() {
@@ -34,6 +37,7 @@ class PlayerActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private lateinit var rootLayout: FrameLayout
     private lateinit var webView: WebView
     private lateinit var osdContainer: FrameLayout
     private lateinit var showTopBarPillBtn: Button
@@ -81,21 +85,30 @@ class PlayerActivity : Activity() {
     private var currentEmbedUrl = ""
     private var resumeSec = 0
 
-    private var mirrors = mutableListOf<MirrorItem>()
-    private var episodes = mutableListOf<EpisodeItem>()
+    private val mirrors = CopyOnWriteArrayList<MirrorItem>()
+    private val episodes = CopyOnWriteArrayList<EpisodeItem>()
+    private val failedMirrorUrls = Collections.synchronizedSet(HashSet<String>())
+    @Volatile private var activeResolutionToken = 0
+    @Volatile private var autoFailoverCount = 0
+    @Volatile private var isActivityAlive = true
+    private var customFullscreenView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     private val autoHideRunnable = Runnable {
+        if (!isActivityAlive) return@Runnable
         osdContainer.visibility = View.GONE
         showTopBarPillBtn.visibility = View.VISIBLE
         enterImmersiveFullscreen()
     }
 
     private val hideToastRunnable = Runnable {
+        if (!isActivityAlive) return@Runnable
         centerToastView.visibility = View.GONE
     }
 
     private val sessionProgressTicker = object : Runnable {
         override fun run() {
+            if (!isActivityAlive) return
             if (isStreamReady && isPlaying) {
                 sessionWatchedSec++
                 if (currentDurationSec <= 0) {
@@ -116,6 +129,7 @@ class PlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        CustomServerManager.syncTrustedHosts(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enterImmersiveFullscreen()
 
@@ -148,30 +162,24 @@ class PlayerActivity : Activity() {
             episodes.add(EpisodeItem(label = epLabels[i], url = epUrls[i]))
         }
 
-        val root = FrameLayout(this).apply {
+        rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
+        val root = rootLayout
 
         // 1. Enjin Video WebView Skrin Penuh Landscape
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        configureWebView()
+        webView = createFreshWebView()
         root.addView(webView)
 
-        // 2. Lapisan Loading Minimalis Dark Teal
+        // 2. Lapisan Loading Minimalis OLED Black
         loadingOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#E6031117"))
+            setBackgroundColor(Color.parseColor("#E6000000"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -196,11 +204,11 @@ class PlayerActivity : Activity() {
         // 3. Toast Penunjuk Tengah
         centerToastView = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#F0FDFA"))
+            setTextColor(Color.parseColor("#FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.06f
-            background = createRoundedBg("#E6071F29", "#00D4B2", 2, 8)
+            background = createRoundedBg("#E60A0A0A", "#00D4B2", 2, 8)
             setPadding(dp(20), dp(10), dp(20), dp(10))
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
@@ -218,7 +226,7 @@ class PlayerActivity : Activity() {
         showTopBarPillBtn = Button(this).apply {
             text = "SERVER"
             isAllCaps = true
-            setTextColor(Color.parseColor("#CC99F6E4"))
+            setTextColor(Color.parseColor("#CCD1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.05f
@@ -226,9 +234,9 @@ class PlayerActivity : Activity() {
             minimumHeight = 0
             minWidth = 0
             minimumWidth = 0
-            background = createRoundedBg("#99031117", "#6600D4B2", 1, 20)
+            background = createRoundedBg("#99000000", "#6600D4B2", 1, 20)
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            UiIcons.attachIcon(this, UiIcons.Type.SETTINGS, sizeDp = 14, paddingDp = 5, colorInt = Color.parseColor("#CC99F6E4"))
+            UiIcons.attachIcon(this, UiIcons.Type.SETTINGS, sizeDp = 14, paddingDp = 5, colorInt = Color.parseColor("#CCD1D5DB"))
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -246,7 +254,26 @@ class PlayerActivity : Activity() {
 
         setContentView(root)
 
-        startStreamResolution(pageUrl, initialEmbedUrl, currentServerName)
+        startStreamResolution(pageUrl, initialEmbedUrl, currentServerName, isAutoFailover = false)
+    }
+
+    private fun createFreshWebView(): WebView {
+        val wv = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+                } catch (_: Exception) {
+                }
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        webView = wv
+        configureWebView()
+        return wv
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -286,7 +313,7 @@ class PlayerActivity : Activity() {
             isClickable = true
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#EB031117"), Color.TRANSPARENT)
+                intArrayOf(Color.parseColor("#EB000000"), Color.TRANSPARENT)
             )
             setPadding(dp(20), dp(14), dp(20), dp(22))
             layoutParams = FrameLayout.LayoutParams(
@@ -302,7 +329,7 @@ class PlayerActivity : Activity() {
 
         titleTextView = TextView(this).apply {
             text = currentTitle.uppercase()
-            setTextColor(Color.parseColor("#F0FDFA"))
+            setTextColor(Color.parseColor("#FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.03f
@@ -375,7 +402,7 @@ class PlayerActivity : Activity() {
 
         timeTotalView = TextView(this).apply {
             text = "--:--"
-            setTextColor(Color.parseColor("#99F6E4"))
+            setTextColor(Color.parseColor("#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.DEFAULT_BOLD
         }
@@ -397,151 +424,246 @@ class PlayerActivity : Activity() {
         return container
     }
 
-    private fun startStreamResolution(targetPageUrl: String, targetEmbedUrl: String, serverLabel: String) {
+    private fun appendCustomMirrorsIfNeeded(targetPageUrl: String) {
+        if (CustomServerManager.getEnabledServers(this).isEmpty()) return
+        val isSeriesHint = episodes.isNotEmpty() || currentEpisodeLabel.isNotBlank() ||
+            targetPageUrl.contains("/tv/", ignoreCase = true)
+        var tmdbId = Watch32Scraper.extractTmdbIdFromUri(targetPageUrl)
+        if (tmdbId <= 0) {
+            tmdbId = Watch32Scraper.lookupTmdbId(currentTitle, preferSeries = isSeriesHint)
+        }
+        val (sNum, eNum) = parseSeasonEpisode(targetPageUrl, currentEpisodeLabel)
+        val customMirrors = CustomServerManager.buildMirrors(
+            context = this,
+            tmdbId = tmdbId,
+            isSeries = isSeriesHint,
+            season = sNum,
+            episode = eNum,
+            title = currentTitle
+        )
+        customMirrors.forEach { cm ->
+            if (mirrors.none { it.embedUrl == cm.embedUrl }) {
+                mirrors.add(cm)
+            }
+        }
+    }
+
+    private fun parseSeasonEpisode(uri: String, label: String): Pair<Int, Int> {
+        val uriMatch = Regex("""/tv/\d+/(\d+)/(\d+)""").find(uri)
+        if (uriMatch != null) {
+            val s = uriMatch.groupValues[1].toIntOrNull() ?: 1
+            val e = uriMatch.groupValues[2].toIntOrNull() ?: 1
+            return s.coerceAtLeast(1) to e.coerceAtLeast(1)
+        }
+        val sMatch = Regex("(?i)S(\\d+)").find(label)
+        val eMatch = Regex("(?i)(?:E|Episod|Episode|EPS)\\s*(\\d+)").find(label)
+        val s = sMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+        val e = eMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
+        return s.coerceAtLeast(1) to e.coerceAtLeast(1)
+    }
+
+    private fun tryFailoverToNextUntriedMirror(reason: String) {
+        if (!isActivityAlive || isFinishing || isDestroyed) return
+        if (currentEmbedUrl.isNotBlank()) {
+            failedMirrorUrls.add(currentEmbedUrl)
+        }
+        if (autoFailoverCount >= 4) {
+            loadingOverlay.visibility = View.GONE
+            showCenterToast("STREAM ERROR ($reason). TAP SERVER TO SWITCH.")
+            return
+        }
+        val snapshot = mirrors.toList()
+        val currentIndex = snapshot.indexOfFirst { it.embedUrl == currentEmbedUrl }.coerceAtLeast(-1)
+        var nextMirror: MirrorItem? = null
+        if (snapshot.isNotEmpty()) {
+            for (offset in 1..snapshot.size) {
+                val cand = snapshot[(currentIndex + offset) % snapshot.size]
+                if (cand.embedUrl.isNotBlank() && !failedMirrorUrls.contains(cand.embedUrl)) {
+                    nextMirror = cand
+                    break
+                }
+            }
+        }
+        if (nextMirror != null) {
+            autoFailoverCount++
+            showCenterToast("SWITCHING TO ${nextMirror.name}...")
+            startStreamResolution(pageUrl, nextMirror.embedUrl, nextMirror.name, isAutoFailover = true)
+        } else {
+            loadingOverlay.visibility = View.GONE
+            showCenterToast("STREAM ERROR. PLEASE SWITCH SERVER.")
+        }
+    }
+
+    private fun startStreamResolution(
+        targetPageUrl: String,
+        targetEmbedUrl: String,
+        serverLabel: String,
+        isAutoFailover: Boolean = false
+    ) {
+        if (!isActivityAlive || isFinishing || isDestroyed) return
+        if (!isAutoFailover) {
+            autoFailoverCount = 0
+            failedMirrorUrls.clear()
+        }
+        val token = ++activeResolutionToken
         loadingOverlay.visibility = View.VISIBLE
         loadingStatusText.text = "LOADING ($serverLabel)..."
         serverBadgeBtn.text = "SERVER: $serverLabel"
 
-        executor.execute {
-            try {
-                var embedToResolve = targetEmbedUrl
-                var effectiveLabel = serverLabel
+        try {
+            executor.execute {
+                if (!isActivityAlive || token != activeResolutionToken) return@execute
+                try {
+                    var embedToResolve = targetEmbedUrl
+                    var effectiveLabel = serverLabel
 
-                if (embedToResolve.isBlank() && targetPageUrl.isNotBlank()) {
-                    if (Watch32Domain.isWatch32Uri(targetPageUrl)) {
-                        val detail = Watch32Domain.fetchDetail(targetPageUrl)
-                            ?: throw IllegalStateException("Watch32 detail unavailable")
-                        currentTitle = detail.title
-                        if (posterUrl.isBlank()) posterUrl = detail.posterUrl
-                        if (currentGenre.isBlank()) currentGenre = detail.genre
-                        if (mirrors.isEmpty()) {
-                            mirrors.addAll(detail.mirrors)
-                        }
-                        if (episodes.isEmpty()) {
-                            episodes.addAll(detail.episodes)
-                        }
-
-                        if (detail.mainEmbedUrl.isNullOrBlank() && detail.episodes.isNotEmpty()) {
-                            val firstEp = detail.episodes.first()
-                            val epDetail = Watch32Domain.fetchDetail(firstEp.url)
-                                ?: throw IllegalStateException("Episode unavailable")
-                            pageUrl = firstEp.url
-                            currentTitle = epDetail.title
-                            currentEpisodeLabel = firstEp.label
-                            mirrors.clear()
-                            mirrors.addAll(epDetail.mirrors)
-                            embedToResolve = epDetail.mainEmbedUrl ?: epDetail.mirrors.firstOrNull()?.embedUrl ?: ""
-                        } else {
-                            embedToResolve = detail.mainEmbedUrl ?: detail.mirrors.firstOrNull()?.embedUrl ?: ""
-                        }
-                        effectiveLabel = mirrors.firstOrNull()?.name ?: "W32 • Cinezo (No Ads)"
-                    } else {
-                        val lkDetail = Lk21Domain.fetchDetail(baseUrl, targetPageUrl, enrichWithTmdb = false)
-                        if (lkDetail != null) {
-                            currentTitle = lkDetail.title
-                            if (posterUrl.isBlank()) posterUrl = lkDetail.posterUrl
-                            if (currentGenre.isBlank()) currentGenre = lkDetail.genre
+                    if (embedToResolve.isBlank() && targetPageUrl.isNotBlank()) {
+                        if (Watch32Domain.isWatch32Uri(targetPageUrl)) {
+                            val detail = Watch32Domain.fetchDetail(targetPageUrl)
+                                ?: throw IllegalStateException("Watch32 detail unavailable")
+                            currentTitle = detail.title
+                            if (posterUrl.isBlank()) posterUrl = detail.posterUrl
+                            if (currentGenre.isBlank()) currentGenre = detail.genre
                             if (mirrors.isEmpty()) {
-                                mirrors.addAll(lkDetail.mirrors)
+                                mirrors.addAll(detail.mirrors)
                             }
                             if (episodes.isEmpty()) {
-                                episodes.addAll(lkDetail.episodes)
+                                episodes.addAll(detail.episodes)
                             }
 
-                            if (lkDetail.mainEmbedUrl.isNullOrBlank() && lkDetail.episodes.isNotEmpty()) {
-                                val firstEp = lkDetail.episodes.first()
-                                val epDetail = Lk21Domain.fetchDetail(baseUrl, firstEp.url, enrichWithTmdb = false)
-                                if (epDetail != null) {
-                                    currentTitle = "${lkDetail.title} • ${firstEp.label}"
-                                    currentEpisodeLabel = firstEp.label
-                                    mirrors.clear()
-                                    mirrors.addAll(epDetail.mirrors)
-                                    embedToResolve = epDetail.mainEmbedUrl ?: epDetail.mirrors.firstOrNull()?.embedUrl ?: ""
-                                }
+                            if (detail.mainEmbedUrl.isNullOrBlank() && detail.episodes.isNotEmpty()) {
+                                val firstEp = detail.episodes.first()
+                                val epDetail = Watch32Domain.fetchDetail(firstEp.url)
+                                    ?: throw IllegalStateException("Episode unavailable")
+                                pageUrl = firstEp.url
+                                currentTitle = epDetail.title
+                                currentEpisodeLabel = firstEp.label
+                                mirrors.clear()
+                                mirrors.addAll(epDetail.mirrors)
+                                embedToResolve = epDetail.mainEmbedUrl ?: epDetail.mirrors.firstOrNull()?.embedUrl ?: ""
                             } else {
-                                embedToResolve = lkDetail.mainEmbedUrl ?: lkDetail.mirrors.firstOrNull()?.embedUrl ?: ""
+                                embedToResolve = detail.mainEmbedUrl ?: detail.mirrors.firstOrNull()?.embedUrl ?: ""
                             }
+                            effectiveLabel = mirrors.firstOrNull()?.name ?: "W32 • Cinezo (No Ads)"
+                        } else {
+                            val lkDetail = Lk21Domain.fetchDetail(baseUrl, targetPageUrl, enrichWithTmdb = false)
+                            if (lkDetail != null) {
+                                currentTitle = lkDetail.title
+                                if (posterUrl.isBlank()) posterUrl = lkDetail.posterUrl
+                                if (currentGenre.isBlank()) currentGenre = lkDetail.genre
+                                if (mirrors.isEmpty()) {
+                                    mirrors.addAll(lkDetail.mirrors)
+                                }
+                                if (episodes.isEmpty()) {
+                                    episodes.addAll(lkDetail.episodes)
+                                }
 
-                            if (DomainManager.isWatch32Enabled(this@PlayerActivity)) {
-                                val backupMirrors = Watch32Scraper.findBackupMirrorsForLk21(
-                                    rawTitle = currentTitle,
-                                    episodeLabel = currentEpisodeLabel,
-                                    isSeries = episodes.isNotEmpty() || currentEpisodeLabel.isNotBlank()
-                                )
-                                backupMirrors.forEach { bm ->
-                                    if (mirrors.none { it.embedUrl == bm.embedUrl }) {
-                                        mirrors.add(bm)
+                                if (lkDetail.mainEmbedUrl.isNullOrBlank() && lkDetail.episodes.isNotEmpty()) {
+                                    val firstEp = lkDetail.episodes.first()
+                                    val epDetail = Lk21Domain.fetchDetail(baseUrl, firstEp.url, enrichWithTmdb = false)
+                                    if (epDetail != null) {
+                                        currentTitle = "${lkDetail.title} • ${firstEp.label}"
+                                        currentEpisodeLabel = firstEp.label
+                                        mirrors.clear()
+                                        mirrors.addAll(epDetail.mirrors)
+                                        embedToResolve = epDetail.mainEmbedUrl ?: epDetail.mirrors.firstOrNull()?.embedUrl ?: ""
+                                    }
+                                } else {
+                                    embedToResolve = lkDetail.mainEmbedUrl ?: lkDetail.mirrors.firstOrNull()?.embedUrl ?: ""
+                                }
+
+                                if (DomainManager.isWatch32Enabled(this@PlayerActivity)) {
+                                    val backupMirrors = Watch32Scraper.findBackupMirrorsForLk21(
+                                        rawTitle = currentTitle,
+                                        episodeLabel = currentEpisodeLabel,
+                                        isSeries = episodes.isNotEmpty() || currentEpisodeLabel.isNotBlank()
+                                    )
+                                    backupMirrors.forEach { bm ->
+                                        if (mirrors.none { it.embedUrl == bm.embedUrl }) {
+                                            mirrors.add(bm)
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        if (embedToResolve.isBlank() && DomainManager.isWatch32Enabled(this@PlayerActivity)) {
-                            val fbDetail = Watch32Domain.findMatchingDetail(
-                                rawTitle = currentTitle,
-                                episodeLabel = currentEpisodeLabel,
-                                preferSeries = currentEpisodeLabel.isNotBlank()
-                            )
-                            if (fbDetail != null) {
-                                if (posterUrl.isBlank()) posterUrl = fbDetail.posterUrl
-                                if (currentGenre.isBlank()) currentGenre = fbDetail.genre
-                                mirrors.clear()
-                                mirrors.addAll(fbDetail.mirrors)
-                                if (episodes.isEmpty()) {
-                                    episodes.addAll(fbDetail.episodes)
+                            if (embedToResolve.isBlank() && DomainManager.isWatch32Enabled(this@PlayerActivity)) {
+                                val fbDetail = Watch32Domain.findMatchingDetail(
+                                    rawTitle = currentTitle,
+                                    episodeLabel = currentEpisodeLabel,
+                                    preferSeries = currentEpisodeLabel.isNotBlank()
+                                )
+                                if (fbDetail != null) {
+                                    if (posterUrl.isBlank()) posterUrl = fbDetail.posterUrl
+                                    if (currentGenre.isBlank()) currentGenre = fbDetail.genre
+                                    mirrors.clear()
+                                    mirrors.addAll(fbDetail.mirrors)
+                                    if (episodes.isEmpty()) {
+                                        episodes.addAll(fbDetail.episodes)
+                                    }
+                                    embedToResolve = fbDetail.mainEmbedUrl ?: fbDetail.mirrors.firstOrNull()?.embedUrl ?: ""
+                                    effectiveLabel = fbDetail.mirrors.firstOrNull()?.name ?: "W32 • Cinezo (No Ads)"
                                 }
-                                embedToResolve = fbDetail.mainEmbedUrl ?: fbDetail.mirrors.firstOrNull()?.embedUrl ?: ""
-                                effectiveLabel = fbDetail.mirrors.firstOrNull()?.name ?: "W32 • Cinezo (No Ads)"
                             }
                         }
                     }
-                }
 
-                if (embedToResolve.isBlank()) {
-                    throw IllegalStateException("No active stream server found")
-                }
-
-                currentEmbedUrl = embedToResolve
-                currentServerName = effectiveLabel
-                val resolved = DomainManager.resolveStream(embedToResolve, effectiveLabel)
-
-                UserRecommendationManager.recordView(this@PlayerActivity, currentGenre, targetPageUrl, weightBoost = 3)
-
-                mainHandler.post {
-                    titleTextView.text = currentTitle.uppercase()
-                    serverBadgeBtn.text = "SERVER: ${resolved.serverName}"
-                    episodeListBtn.visibility = if (episodes.isNotEmpty()) View.VISIBLE else View.GONE
-
-                    when {
-                        resolved.isDirectHls -> loadDirectHlsPlayer(resolved.streamUrl, resolved.referer)
-                        resolved.isDirectWebEmbed -> loadDirectWebEmbedPlayer(resolved.streamUrl, resolved.referer)
-                        else -> loadProtectedEmbedPlayer(resolved.streamUrl, resolved.referer)
-                    }
-                    if (sessionWatchedSec < 5) sessionWatchedSec = 5
-                    saveCurrentProgress()
-                    mainHandler.postDelayed({
-                        loadingOverlay.visibility = View.GONE
-                        if (!isStreamReady) {
-                            isStreamReady = true
-                            mainHandler.removeCallbacks(sessionProgressTicker)
-                            mainHandler.postDelayed(sessionProgressTicker, 1000L)
+                    appendCustomMirrorsIfNeeded(targetPageUrl)
+                    if (embedToResolve.isBlank()) {
+                        val firstCustom = mirrors.firstOrNull()
+                        if (firstCustom != null) {
+                            embedToResolve = firstCustom.embedUrl
+                            effectiveLabel = firstCustom.name
                         }
-                    }, 3000L)
-                    rescheduleAutoHide()
-                }
-            } catch (_: Exception) {
-                mainHandler.post {
-                    val currentIndex = mirrors.indexOfFirst { it.embedUrl == currentEmbedUrl }
-                    if (currentIndex in 0 until mirrors.size - 1) {
-                        val nextMirror = mirrors[currentIndex + 1]
-                        showCenterToast("FAILOVER TO ${nextMirror.name}...")
-                        startStreamResolution(pageUrl, nextMirror.embedUrl, nextMirror.name)
-                    } else {
-                        loadingOverlay.visibility = View.GONE
-                        showCenterToast("STREAM ERROR. PLEASE SWITCH SERVER.")
+                    }
+
+                    if (embedToResolve.isBlank()) {
+                        throw IllegalStateException("No active stream server found")
+                    }
+
+                    currentEmbedUrl = embedToResolve
+                    currentServerName = effectiveLabel
+                    val resolved = DomainManager.resolveStream(embedToResolve, effectiveLabel, this@PlayerActivity)
+
+                    UserRecommendationManager.recordView(this@PlayerActivity, currentGenre, targetPageUrl, weightBoost = 3)
+
+                    mainHandler.post {
+                        if (!isActivityAlive || isFinishing || isDestroyed || token != activeResolutionToken) return@post
+                        titleTextView.text = currentTitle.uppercase()
+                        serverBadgeBtn.text = "SERVER: ${resolved.serverName}"
+                        episodeListBtn.visibility = if (episodes.isNotEmpty()) View.VISIBLE else View.GONE
+
+                        try {
+                            webView.stopLoading()
+                            when {
+                                resolved.isDirectHls -> loadDirectHlsPlayer(resolved.streamUrl, resolved.referer)
+                                resolved.isDirectWebEmbed -> loadDirectWebEmbedPlayer(resolved.streamUrl, resolved.referer)
+                                else -> loadProtectedEmbedPlayer(resolved.streamUrl, resolved.referer)
+                            }
+                        } catch (_: Throwable) {
+                            tryFailoverToNextUntriedMirror("PLAYER")
+                            return@post
+                        }
+                        if (sessionWatchedSec < 5) sessionWatchedSec = 5
+                        saveCurrentProgress()
+                        mainHandler.postDelayed({
+                            if (!isActivityAlive || isFinishing || isDestroyed || token != activeResolutionToken) return@postDelayed
+                            loadingOverlay.visibility = View.GONE
+                            if (!isStreamReady) {
+                                isStreamReady = true
+                                mainHandler.removeCallbacks(sessionProgressTicker)
+                                mainHandler.postDelayed(sessionProgressTicker, 1000L)
+                            }
+                        }, 3000L)
+                        rescheduleAutoHide()
+                    }
+                } catch (_: Throwable) {
+                    mainHandler.post {
+                        if (!isActivityAlive || isFinishing || isDestroyed || token != activeResolutionToken) return@post
+                        tryFailoverToNextUntriedMirror("RESOLVE")
                     }
                 }
             }
+        } catch (_: Exception) {
         }
     }
 
@@ -685,18 +807,25 @@ class PlayerActivity : Activity() {
     }
 
     private fun loadDirectWebEmbedPlayer(embedUrl: String, refererOrigin: String) {
-        val headers = mapOf(
-            "Referer" to refererOrigin,
-            "Origin" to refererOrigin.trimEnd('/')
-        )
+        val headers = if (refererOrigin.isNotBlank()) {
+            mapOf(
+                "Referer" to refererOrigin,
+                "Origin" to refererOrigin.trimEnd('/')
+            )
+        } else {
+            emptyMap()
+        }
         webView.loadUrl(embedUrl, headers)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        try {
+            val cookieManager = CookieManager.getInstance()
+            cookieManager.setAcceptCookie(true)
+            cookieManager.setAcceptThirdPartyCookies(webView, true)
+        } catch (_: Exception) {
+        }
 
         val settings = webView.settings
         settings.javaScriptEnabled = true
@@ -704,12 +833,15 @@ class PlayerActivity : Activity() {
         settings.databaseEnabled = true
         settings.allowFileAccess = true
         settings.allowContentAccess = true
+        settings.loadWithOverviewMode = true
+        settings.useWideViewPort = true
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.mediaPlaybackRequiresUserGesture = false
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(false)
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.userAgentString =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/125.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
 
         webView.addJavascriptInterface(PlayerJsBridge(), "AndroidPlayer")
 
@@ -719,14 +851,31 @@ class PlayerActivity : Activity() {
                 view: WebView?,
                 detail: RenderProcessGoneDetail?
             ): Boolean {
+                if (!isActivityAlive || isFinishing || isDestroyed) return true
+                if (view != null && view !== webView) {
+                    try { view.destroy() } catch (_: Exception) {}
+                    return true
+                }
                 mainHandler.post {
-                    val currentIndex = mirrors.indexOfFirst { it.embedUrl == currentEmbedUrl }
-                    if (currentIndex in 0 until mirrors.size - 1) {
-                        val nextMirror = mirrors[currentIndex + 1]
-                        showCenterToast("SWITCHING TO ${nextMirror.name}...")
-                        startStreamResolution(pageUrl, nextMirror.embedUrl, nextMirror.name)
-                    } else {
-                        showCenterToast("RECOVERING PLAYER...")
+                    if (!isActivityAlive || isFinishing || isDestroyed) return@post
+                    try {
+                        hideCustomFullscreenView()
+                        rootLayout.removeView(webView)
+                        webView.removeJavascriptInterface("AndroidPlayer")
+                        webView.destroy()
+                    } catch (_: Throwable) {
+                    }
+                    try {
+                        val fresh = createFreshWebView()
+                        rootLayout.addView(fresh, 0)
+                        mainHandler.postDelayed({
+                            if (isActivityAlive && !isFinishing && !isDestroyed) {
+                                tryFailoverToNextUntriedMirror("RENDERER")
+                            }
+                        }, 450L)
+                    } catch (_: Throwable) {
+                        loadingOverlay.visibility = View.GONE
+                        showCenterToast("PLAYER ERROR. PLEASE SWITCH SERVER.")
                     }
                 }
                 return true
@@ -748,7 +897,6 @@ class PlayerActivity : Activity() {
             ): Boolean {
                 val url = request?.url?.toString() ?: return true
                 val isForMainFrame = request.isForMainFrame
-                // Allow sub-frame navigation inside the video player iframe
                 if (!isForMainFrame) {
                     return false
                 }
@@ -758,20 +906,60 @@ class PlayerActivity : Activity() {
                 return false
             }
 
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                view?.evaluateJavascript(UNIVERSAL_PLAYER_BRIDGE_JS, null)
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (!isActivityAlive || isFinishing || isDestroyed || view !== webView) return
+                if (request?.isForMainFrame != true) return
+                val failedUrl = request.url?.toString().orEmpty()
+                if (failedUrl.isBlank() || failedUrl == "about:blank") return
+                val errorCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    error?.errorCode ?: 0
+                } else {
+                    0
+                }
+                val isFatalNetworkError = errorCode == ERROR_HOST_LOOKUP ||
+                    errorCode == ERROR_CONNECT ||
+                    errorCode == ERROR_TIMEOUT ||
+                    errorCode == ERROR_FAILED_SSL_HANDSHAKE ||
+                    errorCode == ERROR_IO
+                if (!isFatalNetworkError) return
+                mainHandler.post {
+                    if (!isActivityAlive || isFinishing || isDestroyed) return@post
+                    tryFailoverToNextUntriedMirror("NETWORK")
+                }
+            }
+
+            override fun onReceivedSslError(
+                view: WebView?,
+                handler: SslErrorHandler?,
+                error: android.net.http.SslError?
+            ) {
+                handler?.cancel()
+                if (!isActivityAlive || isFinishing || isDestroyed || view !== webView) return
+                mainHandler.post {
+                    if (!isActivityAlive || isFinishing || isDestroyed) return@post
+                    tryFailoverToNextUntriedMirror("SSL")
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                view?.evaluateJavascript(AdBlocker.CLEAN_EMBED_JS, null)
-                view?.evaluateJavascript(UNIVERSAL_PLAYER_BRIDGE_JS, null)
-                val defaultCssFit = fitModes[fitIndex].first
-                view?.evaluateJavascript(
-                    "if(window.playerControl) window.playerControl.setFit('$defaultCssFit');",
-                    null
-                )
+                if (!isActivityAlive || isFinishing || isDestroyed || view !== webView) return
+                if (url.isNullOrBlank() || url == "about:blank") return
+                try {
+                    view?.evaluateJavascript(AdBlocker.CLEAN_EMBED_JS, null)
+                    view?.evaluateJavascript(UNIVERSAL_PLAYER_BRIDGE_JS, null)
+                    val defaultCssFit = fitModes[fitIndex].first
+                    view?.evaluateJavascript(
+                        "if(window.playerControl) window.playerControl.setFit('$defaultCssFit');",
+                        null
+                    )
+                } catch (_: Throwable) {
+                }
             }
         }
 
@@ -784,13 +972,64 @@ class PlayerActivity : Activity() {
             ): Boolean {
                 return false
             }
+
+            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                if (view == null || !isActivityAlive || isFinishing || isDestroyed) {
+                    callback?.onCustomViewHidden()
+                    return
+                }
+                hideCustomFullscreenView()
+                customFullscreenView = view
+                customViewCallback = callback
+                try {
+                    rootLayout.addView(
+                        view,
+                        1,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                } catch (_: Exception) {
+                    hideCustomFullscreenView()
+                }
+            }
+
+            override fun onHideCustomView() {
+                hideCustomFullscreenView()
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                try {
+                    val allowed = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
+                    }.toTypedArray()
+                    if (allowed.isNotEmpty()) {
+                        request.grant(allowed)
+                    } else {
+                        request.deny()
+                    }
+                } catch (_: Exception) {
+                }
+            }
         }
+    }
+
+    private fun hideCustomFullscreenView() {
+        customFullscreenView?.let { v ->
+            try { rootLayout.removeView(v) } catch (_: Exception) {}
+        }
+        customFullscreenView = null
+        try { customViewCallback?.onCustomViewHidden() } catch (_: Exception) {}
+        customViewCallback = null
     }
 
     inner class PlayerJsBridge {
         @JavascriptInterface
         fun onVideoReady() {
             mainHandler.post {
+                if (!isActivityAlive || isFinishing || isDestroyed) return@post
                 loadingOverlay.visibility = View.GONE
                 if (!isStreamReady) {
                     isStreamReady = true
@@ -1041,29 +1280,31 @@ class PlayerActivity : Activity() {
     }
 
     private fun showServerSwitchDialog() {
-        if (mirrors.isEmpty()) {
+        val snapshot = mirrors.toList()
+        if (snapshot.isEmpty()) {
             showCenterToast("NO ALTERNATE SERVERS")
             return
         }
-        val names = mirrors.map { "SERVER: ${it.name}" }.toTypedArray()
+        val names = snapshot.map { "SERVER: ${it.name}" }.toTypedArray()
         AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle("SWITCH SERVER")
             .setItems(names) { _, which ->
-                val chosen = mirrors[which]
-                startStreamResolution(pageUrl, chosen.embedUrl, chosen.name)
+                val chosen = snapshot.getOrNull(which) ?: return@setItems
+                startStreamResolution(pageUrl, chosen.embedUrl, chosen.name, isAutoFailover = false)
             }
             .setNegativeButton("CANCEL", null)
             .show()
     }
 
     private fun showEpisodeSwitchDialog() {
-        if (episodes.isEmpty()) return
-        val names = episodes.map { it.label }.toTypedArray()
+        val snapshot = episodes.toList()
+        if (snapshot.isEmpty()) return
+        val names = snapshot.map { it.label }.toTypedArray()
         AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle("SELECT EPISODE")
             .setItems(names) { _, which ->
                 saveCurrentProgress()
-                val ep = episodes[which]
+                val ep = snapshot.getOrNull(which) ?: return@setItems
                 pageUrl = ep.url
                 currentEpisodeLabel = ep.label
                 currentTitle = "${currentTitle.substringBefore(" • ")} • ${ep.label}"
@@ -1078,7 +1319,7 @@ class PlayerActivity : Activity() {
                 } else {
                     "P2P Direct"
                 }
-                startStreamResolution(ep.url, "", defaultLabel)
+                startStreamResolution(ep.url, "", defaultLabel, isAutoFailover = false)
             }
             .setNegativeButton("CANCEL", null)
             .show()
@@ -1119,13 +1360,13 @@ class PlayerActivity : Activity() {
     }
 
     private fun createOsdButton(label: String, isAccent: Boolean, onClick: () -> Unit): Button {
-        val normalBg = if (isAccent) "#2400D4B2" else "#1F0B2B38"
+        val normalBg = if (isAccent) "#2400D4B2" else "#26181818"
         val normalBorder = if (isAccent) "#00D4B2" else "#00000000"
         val normalStroke = if (isAccent) 1 else 0
         return Button(this).apply {
             text = label
             isAllCaps = true
-            setTextColor(Color.parseColor(if (isAccent) "#F0FDFA" else "#99F6E4"))
+            setTextColor(Color.parseColor(if (isAccent) "#FFFFFF" else "#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = if (isAccent) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             letterSpacing = 0.04f
@@ -1179,15 +1420,32 @@ class PlayerActivity : Activity() {
         ).toInt()
     }
 
+    override fun onResume() {
+        super.onResume()
+        try { webView.onResume() } catch (_: Exception) {}
+    }
+
     override fun onPause() {
         super.onPause()
         saveCurrentProgress()
+        try { webView.onPause() } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
+        isActivityAlive = false
+        activeResolutionToken++
         saveCurrentProgress()
         mainHandler.removeCallbacksAndMessages(null)
-        webView.destroy()
+        hideCustomFullscreenView()
+        try { executor.shutdownNow() } catch (_: Exception) {}
+        try {
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.removeJavascriptInterface("AndroidPlayer")
+            rootLayout.removeView(webView)
+            webView.destroy()
+        } catch (_: Throwable) {
+        }
         super.onDestroy()
     }
 
@@ -1224,17 +1482,6 @@ class PlayerActivity : Activity() {
                     if (direct) {
                         window.__clActiveVideo = direct;
                         return direct;
-                    }
-                    var allNodes = document.querySelectorAll('*');
-                    for (var i = 0; i < allNodes.length; i++) {
-                        var sr = allNodes[i].shadowRoot;
-                        if (sr) {
-                            var sv = sr.querySelector('video');
-                            if (sv) {
-                                window.__clActiveVideo = sv;
-                                return sv;
-                            }
-                        }
                     }
                     var frames = document.querySelectorAll('iframe');
                     for (var j = 0; j < frames.length; j++) {
@@ -1400,7 +1647,7 @@ class PlayerActivity : Activity() {
                                 );
                             }
                         }
-                    }, 750);
+                    }, 1500);
                     setTimeout(function() {
                         if (window.AndroidPlayer) window.AndroidPlayer.onVideoReady();
                     }, 2200);

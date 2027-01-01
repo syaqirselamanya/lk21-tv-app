@@ -140,7 +140,7 @@ object AppUpdateManager {
 
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = createRoundedBg(activity, "#071F29", "#00D4B2", 2, 12)
+            background = createRoundedBg(activity, "#0A0A0A", "#00D4B2", 2, 12)
             setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 18))
             layoutParams = ViewGroup.LayoutParams(modalWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
@@ -155,7 +155,7 @@ object AppUpdateManager {
 
         val subFile = TextView(activity).apply {
             text = displayApkName
-            setTextColor(Color.parseColor("#F0FDFA"))
+            setTextColor(Color.parseColor("#FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(activity, 2), 0, 0)
@@ -163,7 +163,7 @@ object AppUpdateManager {
 
         val desc = TextView(activity).apply {
             text = changelog
-            setTextColor(Color.parseColor("#99F6E4"))
+            setTextColor(Color.parseColor("#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setLineSpacing(0f, 1.18f)
             setPadding(0, dp(activity, 10), 0, dp(activity, 16))
@@ -211,14 +211,14 @@ object AppUpdateManager {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = createRoundedBg(activity, "#071F29", "#00D4B2", 2, 12)
+            background = createRoundedBg(activity, "#0A0A0A", "#00D4B2", 2, 12)
             setPadding(dp(activity, 22), dp(activity, 20), dp(activity, 22), dp(activity, 20))
             layoutParams = ViewGroup.LayoutParams(modalWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
 
         val title = TextView(activity).apply {
             text = "Downloading $apkFileName..."
-            setTextColor(Color.parseColor("#F0FDFA"))
+            setTextColor(Color.parseColor("#FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, dp(activity, 14))
@@ -332,12 +332,12 @@ object AppUpdateManager {
         isPrimary: Boolean,
         onClick: () -> Unit
     ): Button {
-        val normalBg = if (isPrimary) "#0D9488" else "#0B2B38"
-        val normalBorder = if (isPrimary) "#00D4B2" else "#134556"
+        val normalBg = if (isPrimary) "#0D9488" else "#141414"
+        val normalBorder = if (isPrimary) "#00D4B2" else "#262626"
         return Button(context).apply {
             text = label
             isAllCaps = true
-            setTextColor(Color.parseColor("#F0FDFA"))
+            setTextColor(Color.parseColor("#FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.04f

@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "4.0.7",
+  "versionCode": 20,
+  "versionName": "4.0.8",
   "activeDomain": "https://tv12.lk21official.cc",
-  "apkUrl": "https://github.com/syaqirselamanya/lk21-tv-app/releases/download/latest/citeraloka4.0.7.apk",
-  "changelog": "v4.0.7: Logo Baharu TV (Tanpa Movie/Series/More), Auto-Heal Domain & Semakan Kesihatan Pelayan (TV), serta Tetapan Remove Cache Penuh."
+  "apkUrl": "https://github.com/syaqirselamanya/lk21-tv-app/releases/download/latest/citeraloka4.0.8.apk",
+  "changelog": "v4.0.8: Baiki crash Watch32 di Android TV (WebView renderer & failover stabil), Pengurus Custom Servers (tambah server dari website lain), dan Tema Baharu OLED Hitam Pekat + Aksen Teal."
 }

@@ -24,6 +24,7 @@ import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.widget.*
+import com.lk21tv.app.domains.CustomServerManager
 import com.lk21tv.app.domains.DomainManager
 import com.lk21tv.app.domains.DualDomainMediaResult
 import com.lk21tv.app.domains.lk21.Lk21Domain
@@ -40,15 +41,15 @@ class MainActivity : Activity() {
 
     // Tema Warna CiteraLoka Dark Teal
     companion object {
-        const val BG_DEEP_TEAL = "#031117"
-        const val BG_SURFACE_TEAL = "#071F29"
-        const val BG_CARD_TEAL = "#0B2B38"
-        const val BORDER_SUBTLE_TEAL = "#134556"
+        const val BG_DEEP_TEAL = "#000000"
+        const val BG_SURFACE_TEAL = "#0A0A0A"
+        const val BG_CARD_TEAL = "#141414"
+        const val BORDER_SUBTLE_TEAL = "#262626"
         const val ACCENT_TEAL = "#00D4B2"
         const val ACCENT_TEAL_DARK = "#0D9488"
-        const val TEXT_PRIMARY = "#F0FDFA"
-        const val TEXT_SECONDARY = "#99F6E4"
-        const val TEXT_MUTED = "#5EEAD4"
+        const val TEXT_PRIMARY = "#FFFFFF"
+        const val TEXT_SECONDARY = "#D1D5DB"
+        const val TEXT_MUTED = "#9CA3AF"
     }
 
     private val executor = Executors.newFixedThreadPool(6)
@@ -486,7 +487,7 @@ class MainActivity : Activity() {
         }
         val nameView = TextView(this).apply {
             text = displayName.uppercase()
-            setTextColor(Color.parseColor("#8AB8C2"))
+            setTextColor(Color.parseColor("#9CA3AF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT
             letterSpacing = 0.05f
@@ -514,7 +515,7 @@ class MainActivity : Activity() {
                     v.scaleX = 1.04f
                     v.scaleY = 1.04f
                 } else {
-                    nameView.setTextColor(Color.parseColor("#8AB8C2"))
+                    nameView.setTextColor(Color.parseColor("#9CA3AF"))
                     nameView.typeface = Typeface.DEFAULT
                     v.background = createRoundedBg("#00000000", "#00000000", 0, 24)
                     v.scaleX = 1.0f
@@ -617,7 +618,7 @@ class MainActivity : Activity() {
                 btn.scaleY = 1.0f
             }
             else -> {
-                val c = Color.parseColor("#8AB8C2")
+                val c = Color.parseColor("#9CA3AF")
                 btn.setTextColor(c)
                 UiIcons.syncIconTint(btn, c)
                 btn.typeface = Typeface.DEFAULT
@@ -724,13 +725,13 @@ class MainActivity : Activity() {
         isPrimary: Boolean,
         onClick: () -> Unit
     ): Button {
-        val normalBg = if (isPrimary) "#1F00D4B2" else "#120B2B38"
+        val normalBg = if (isPrimary) "#1F00D4B2" else "#1F181818"
         val normalBorder = if (isPrimary) ACCENT_TEAL else "#00000000"
         val normalStroke = if (isPrimary) 1 else 0
         return Button(this).apply {
             text = label
             isAllCaps = true
-            setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#99F6E4"))
+            setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             letterSpacing = 0.05f
@@ -755,7 +756,7 @@ class MainActivity : Activity() {
                     btn.scaleX = 1.04f
                     btn.scaleY = 1.04f
                 } else {
-                    btn.setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#99F6E4"))
+                    btn.setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#D1D5DB"))
                     btn.typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                     btn.background = createRoundedBg(normalBg, normalBorder, normalStroke, 24)
                     btn.scaleX = 1.0f
@@ -855,11 +856,11 @@ class MainActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(
-                    Color.parseColor("#FF031117"),
-                    Color.parseColor("#FA031117"),
-                    Color.parseColor("#CC031117"),
-                    Color.parseColor("#4D031117"),
-                    Color.parseColor("#0D031117")
+                    Color.parseColor("#FF000000"),
+                    Color.parseColor("#FA000000"),
+                    Color.parseColor("#CC000000"),
+                    Color.parseColor("#4D000000"),
+                    Color.parseColor("#0D000000")
                 )
             )
             layoutParams = FrameLayout.LayoutParams(
@@ -874,8 +875,8 @@ class MainActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(
-                    Color.parseColor("#FF031117"),
-                    Color.parseColor("#A6031117"),
+                    Color.parseColor("#FF000000"),
+                    Color.parseColor("#A6000000"),
                     Color.TRANSPARENT
                 )
             )
@@ -975,7 +976,7 @@ class MainActivity : Activity() {
         // Synopsis (3-4 Lines)
         heroPlotView = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#D5F5F0"))
+            setTextColor(Color.parseColor("#E5E7EB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isCompactHeight) 11.5f else 12.8f)
             maxLines = if (isCompactHeight) 3 else 3
             ellipsize = TextUtils.TruncateAt.END
@@ -1009,7 +1010,7 @@ class MainActivity : Activity() {
         val carouselBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = createRoundedBg("#B3031117", BORDER_SUBTLE_TEAL, 1, 24)
+            background = createRoundedBg("#B3000000", BORDER_SUBTLE_TEAL, 1, 24)
             setPadding(dp(10), dp(6), dp(10), dp(6))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1067,7 +1068,7 @@ class MainActivity : Activity() {
             val dotView = View(this).apply {
                 val widthDp = if (isActive) dp(24) else dp(7)
                 val heightDp = dp(7)
-                val fillHex = if (isActive) ACCENT_TEAL else "#4D99F6E4"
+                val fillHex = if (isActive) ACCENT_TEAL else "#4DD1D5DB"
                 background = createRoundedBg(fillHex, fillHex, 0, 8)
                 isClickable = true
                 layoutParams = LinearLayout.LayoutParams(widthDp, heightDp).apply {
@@ -1102,13 +1103,13 @@ class MainActivity : Activity() {
         isPrimary: Boolean,
         onClick: () -> Unit
     ): Button {
-        val normalBg = if (isPrimary) "#1F00D4B2" else "#80071F29"
+        val normalBg = if (isPrimary) "#1F00D4B2" else "#800A0A0A"
         val normalBorder = if (isPrimary) ACCENT_TEAL else "#00000000"
         val normalStroke = if (isPrimary) 1 else 0
         return Button(this).apply {
             text = label
             isAllCaps = true
-            setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#99F6E4"))
+            setTextColor(Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#D1D5DB"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             letterSpacing = 0.06f
@@ -1137,7 +1138,7 @@ class MainActivity : Activity() {
                     mainHandler.removeCallbacks(heroCarouselRunnable)
                     mainHandler.postDelayed(heroCarouselRunnable, 9000L)
                 } else {
-                    val c = Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#99F6E4")
+                    val c = Color.parseColor(if (isPrimary) TEXT_PRIMARY else "#D1D5DB")
                     btn.setTextColor(c)
                     UiIcons.syncIconTint(btn, c)
                     btn.typeface = if (isPrimary) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
@@ -1210,17 +1211,17 @@ class MainActivity : Activity() {
     private fun renderHeroBadges(status: String, quality: String, rating: String, source: String) {
         heroBadgeRow.removeAllViews()
         if (status.isNotBlank()) {
-            heroBadgeRow.addView(createHeroPillBadge(status.uppercase(), ACCENT_TEAL, "#CC071F29", ACCENT_TEAL_DARK))
+            heroBadgeRow.addView(createHeroPillBadge(status.uppercase(), ACCENT_TEAL, "#CC0A0A0A", ACCENT_TEAL_DARK))
         }
         if (quality.isNotBlank()) {
             heroBadgeRow.addView(createHeroPillBadge(quality.uppercase(), TEXT_PRIMARY, BG_CARD_TEAL, BORDER_SUBTLE_TEAL))
         }
         if (rating.isNotBlank()) {
-            heroBadgeRow.addView(createHeroPillBadge("IMDb $rating", "#FACC15", "#D904151F", BORDER_SUBTLE_TEAL))
+            heroBadgeRow.addView(createHeroPillBadge("IMDb $rating", "#FACC15", "#D9000000", BORDER_SUBTLE_TEAL))
         }
         if (source.isNotBlank()) {
             val srcBorder = if (source == "WATCH32") ACCENT_TEAL else BORDER_SUBTLE_TEAL
-            heroBadgeRow.addView(createHeroPillBadge(source.uppercase(), TEXT_SECONDARY, "#CC061C24", srcBorder))
+            heroBadgeRow.addView(createHeroPillBadge(source.uppercase(), TEXT_SECONDARY, "#CC121212", srcBorder))
         }
     }
 
@@ -1329,7 +1330,7 @@ class MainActivity : Activity() {
                 }
                 setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.background = createRoundedBg("#114254", ACCENT_TEAL, 2, 8)
+                        v.background = createRoundedBg("#222222", ACCENT_TEAL, 2, 8)
                         v.scaleX = 1.05f
                         v.scaleY = 1.05f
                         val cwHeroItem = MediaItem(
@@ -1398,7 +1399,7 @@ class MainActivity : Activity() {
 
             // Baris Kemajuan Tontonan (Teal Progress Bar di Bawah Poster)
             val progressTrack = View(this).apply {
-                setBackgroundColor(Color.parseColor("#99031117"))
+                setBackgroundColor(Color.parseColor("#99000000"))
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     dp(4),
@@ -1532,7 +1533,7 @@ class MainActivity : Activity() {
                 }
                 setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.background = createRoundedBg("#114254", ACCENT_TEAL, 2, 8)
+                        v.background = createRoundedBg("#222222", ACCENT_TEAL, 2, 8)
                         v.scaleX = 1.05f
                         v.scaleY = 1.05f
                         scheduleHeroSpotlight(item)
@@ -1571,7 +1572,7 @@ class MainActivity : Activity() {
                     setTextColor(Color.parseColor("#FACC15"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
                     typeface = Typeface.DEFAULT_BOLD
-                    background = createRoundedBg("#D904151F", BORDER_SUBTLE_TEAL, 1, 4)
+                    background = createRoundedBg("#D9000000", BORDER_SUBTLE_TEAL, 1, 4)
                     setPadding(dp(6), dp(2), dp(6), dp(2))
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1652,7 +1653,7 @@ class MainActivity : Activity() {
                 }
                 setOnFocusChangeListener { v, hasFocus ->
                     if (hasFocus) {
-                        v.background = createRoundedBg("#114254", ACCENT_TEAL, 2, 8)
+                        v.background = createRoundedBg("#222222", ACCENT_TEAL, 2, 8)
                         v.scaleX = 1.05f
                         v.scaleY = 1.05f
                         scheduleHeroSpotlight(item)
@@ -1715,7 +1716,7 @@ class MainActivity : Activity() {
                     setTextColor(Color.parseColor("#FACC15"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
                     typeface = Typeface.DEFAULT_BOLD
-                    background = createRoundedBg("#D904151F", BORDER_SUBTLE_TEAL, 1, 4)
+                    background = createRoundedBg("#D9000000", BORDER_SUBTLE_TEAL, 1, 4)
                     setPadding(dp(6), dp(2), dp(6), dp(2))
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1845,6 +1846,7 @@ class MainActivity : Activity() {
     }
 
     private fun showNetflixDetailModal(dualResult: DualDomainMediaResult) {
+        if (isFinishing || isDestroyed) return
         val initialDetail = dualResult.primaryDetail() ?: return
         val lkDetail = dualResult.lk21Detail
         val w32Detail = dualResult.watch32Detail
@@ -1942,7 +1944,15 @@ class MainActivity : Activity() {
             applyMinimalPillStyle(w32TickBtn, isSelected = tickWatch32, hasFocus = w32TickBtn.hasFocus())
 
             optionsCol.removeAllViews()
-            val combinedMirrors = DomainManager.combineMirrors(lkDetail, w32Detail, tickLk21, tickWatch32)
+            val combinedMirrors = DomainManager.combineMirrors(
+                lkDetail = lkDetail,
+                w32Detail = w32Detail,
+                useLk21 = tickLk21,
+                useWatch32 = tickWatch32,
+                context = this@MainActivity,
+                title = initialDetail.title,
+                isSeries = false
+            )
 
             if (tickLk21 && lkDetail != null && !lkDetail.mainEmbedUrl.isNullOrBlank()) {
                 val playLkBtn = createSleekButton("PLAY NOW  •  DOMAIN 1: LK21", isPrimary = true) {
@@ -2371,9 +2381,97 @@ class MainActivity : Activity() {
         }
         root.addView(checkDomainHealthBtn)
 
-        // SECTION 2: APP UPDATE, PROFILE & PLAYBACK PREFERENCES
+        // SECTION 2: CUSTOM SERVERS FROM OTHER WEBSITES
+        val customSrvHeader = TextView(this).apply {
+            text = "2. CUSTOM SERVERS (ADD FROM OTHER WEBSITES)"
+            setTextColor(Color.parseColor(TEXT_MUTED))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.05f
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        root.addView(customSrvHeader)
+
+        val customServersListCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        fun renderCustomServersList() {
+            customServersListCol.removeAllViews()
+            val savedServers = CustomServerManager.getServers(this@MainActivity)
+            sub.text = "Active Profile: $activeProfile  •  ${DomainManager.getDomainStatusBadge(this@MainActivity)}"
+            if (savedServers.isEmpty()) {
+                val emptyHint = TextView(this@MainActivity).apply {
+                    text = "No custom website servers added yet. Tap '+ ADD SERVER FROM WEBSITE' below."
+                    setTextColor(Color.parseColor(TEXT_SECONDARY))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    setPadding(dp(4), dp(2), dp(4), dp(8))
+                }
+                customServersListCol.addView(emptyHint)
+                return
+            }
+            savedServers.forEach { srv ->
+                val row = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(7) }
+                }
+                val hostPreview = srv.urlTemplate.removePrefix("https://").removePrefix("http://").take(32)
+                val toggleBtn = createMinimalNavPill(
+                    "${if (srv.enabled) "[✓]" else "[   ]"}  ${srv.name}  ($hostPreview)",
+                    isSelectedProvider = { srv.enabled }
+                ) {
+                    CustomServerManager.toggleServer(this@MainActivity, srv.id)
+                    renderCustomServersList()
+                }.apply {
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        rightMargin = dp(8)
+                    }
+                }
+                val delBtn = createSleekButton("DEL", isPrimary = false) {
+                    CustomServerManager.removeServer(this@MainActivity, srv.id)
+                    Toast.makeText(this@MainActivity, "Removed ${srv.name}", Toast.LENGTH_SHORT).show()
+                    renderCustomServersList()
+                }.apply {
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                row.addView(toggleBtn)
+                row.addView(delBtn)
+                customServersListCol.addView(row)
+            }
+        }
+        renderCustomServersList()
+        root.addView(customServersListCol)
+
+        val addCustomServerBtn = createSleekButton("+ ADD SERVER FROM WEBSITE", isPrimary = true) {
+            showAddCustomServerDialog {
+                renderCustomServersList()
+            }
+        }.apply {
+            UiIcons.attachIcon(this, UiIcons.Type.SERVER, sizeDp = 14, paddingDp = 6)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        }
+        root.addView(addCustomServerBtn)
+
+        // SECTION 3: APP UPDATE, PROFILE & PLAYBACK PREFERENCES
         val prefHeader = TextView(this).apply {
-            text = "2. APP UPDATE, PROFILE & PLAYBACK SETTINGS"
+            text = "3. APP UPDATE, PROFILE & PLAYBACK SETTINGS"
             setTextColor(Color.parseColor(TEXT_MUTED))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.DEFAULT_BOLD
@@ -2482,6 +2580,7 @@ class MainActivity : Activity() {
                 baseUrl = newUrl
             }
             DomainManager.setDomainsEnabled(this, tickLk21, tickWatch32)
+            CustomServerManager.syncTrustedHosts(this)
             refreshCategoryPillsAppearance()
             dialog.dismiss()
             currentPage = 1
@@ -2497,6 +2596,129 @@ class MainActivity : Activity() {
         dialog.show()
         dialog.window?.setLayout(dp(620), ViewGroup.LayoutParams.WRAP_CONTENT)
         btnLk21.requestFocus()
+    }
+
+    private fun showAddCustomServerDialog(onAdded: () -> Unit) {
+        if (isFinishing || isDestroyed) return
+        val addDialog = Dialog(this)
+        addDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = createRoundedBg(BG_SURFACE_TEAL, ACCENT_TEAL, 1, 20)
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            layoutParams = ViewGroup.LayoutParams(dp(580), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val titleView = TextView(this).apply {
+            text = "ADD SERVER FROM WEBSITE"
+            setTextColor(Color.parseColor(TEXT_PRIMARY))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.05f
+        }
+        val helpView = TextView(this).apply {
+            text = "Enter any streaming website domain (e.g. https://site.com) or embed URL template with {tmdb}, {season}, {episode}, or a direct .m3u8 link."
+            setTextColor(Color.parseColor(TEXT_SECONDARY))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        root.addView(titleView)
+        root.addView(helpView)
+
+        val nameInput = EditText(this).apply {
+            hint = "Server Name (e.g. My Server HD)"
+            setSingleLine(true)
+            setTextColor(Color.parseColor(TEXT_PRIMARY))
+            setHintTextColor(Color.GRAY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            background = createRoundedBg(BG_DEEP_TEAL, BORDER_SUBTLE_TEAL, 1, 12)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        val serverUrlInput = EditText(this).apply {
+            hint = "Website / Embed URL (https://...)"
+            setSingleLine(true)
+            setTextColor(Color.parseColor(TEXT_PRIMARY))
+            setHintTextColor(Color.GRAY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            background = createRoundedBg(BG_DEEP_TEAL, BORDER_SUBTLE_TEAL, 1, 12)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        val testStatusView = TextView(this).apply {
+            text = ""
+            setTextColor(Color.parseColor(ACCENT_TEAL))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            visibility = View.GONE
+            setPadding(dp(2), 0, dp(2), dp(10))
+        }
+        root.addView(nameInput)
+        root.addView(serverUrlInput)
+        root.addView(testStatusView)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        val testBtn = createSleekButton("TEST URL", isPrimary = false) {
+            val raw = serverUrlInput.text.toString().trim()
+            if (raw.isBlank()) {
+                Toast.makeText(this, "Please enter a website URL first", Toast.LENGTH_SHORT).show()
+                return@createSleekButton
+            }
+            val probeUrl = CustomServerManager.buildServerUrl(
+                template = raw,
+                tmdbId = 558449,
+                isSeries = false
+            )
+            testStatusView.visibility = View.VISIBLE
+            testStatusView.text = "Testing connection to ${CustomServerManager.extractHost(probeUrl) ?: raw}..."
+            executor.execute {
+                val ok = DomainManager.isStreamReachable(probeUrl, "")
+                mainHandler.post {
+                    if (!isFinishing && !isDestroyed) {
+                        testStatusView.text = if (ok) {
+                            "ONLINE: Server reachable!"
+                        } else {
+                            "NOTE: Direct ping blocked/timeout (may still work inside WebView player)"
+                        }
+                    }
+                }
+            }
+        }
+        val cancelAddBtn = createSleekButton("CANCEL", isPrimary = false) {
+            addDialog.dismiss()
+        }
+        val saveServerBtn = createSleekButton("SAVE SERVER", isPrimary = true) {
+            val urlVal = serverUrlInput.text.toString().trim()
+            if (urlVal.isBlank()) {
+                Toast.makeText(this, "Website URL cannot be empty", Toast.LENGTH_SHORT).show()
+                return@createSleekButton
+            }
+            val added = CustomServerManager.addServer(this, nameInput.text.toString().trim(), urlVal)
+            if (added != null) {
+                Toast.makeText(this, "Added server: ${added.name}", Toast.LENGTH_SHORT).show()
+                addDialog.dismiss()
+                onAdded()
+            }
+        }
+        btnRow.addView(testBtn)
+        btnRow.addView(cancelAddBtn)
+        btnRow.addView(saveServerBtn)
+        root.addView(btnRow)
+
+        addDialog.setContentView(root)
+        addDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        addDialog.show()
+        addDialog.window?.setLayout(dp(580), ViewGroup.LayoutParams.WRAP_CONTENT)
+        nameInput.requestFocus()
     }
 
     private fun showDomainDialog() {

@@ -29,7 +29,7 @@ object UiIcons {
         context: Context,
         type: Type,
         sizeDp: Int = 16,
-        colorInt: Int = Color.parseColor("#F0FDFA")
+        colorInt: Int = Color.parseColor("#FFFFFF")
     ): VectorIconDrawable {
         val px = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,

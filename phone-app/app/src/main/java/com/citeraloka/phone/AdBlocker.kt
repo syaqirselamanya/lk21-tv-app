@@ -67,9 +67,28 @@ object AdBlocker {
         "seiklasnya.css"
     )
 
+    private val customTrustedHosts = java.util.concurrent.CopyOnWriteArraySet<String>()
+
+    fun setCustomTrustedHosts(hosts: Collection<String>) {
+        customTrustedHosts.clear()
+        hosts.forEach { h ->
+            val clean = h.trim().lowercase().removePrefix("www.")
+            if (clean.isNotBlank()) customTrustedHosts.add(clean)
+        }
+    }
+
+    private fun isCustomTrustedHost(host: String): Boolean {
+        val clean = host.lowercase().removePrefix("www.")
+        return customTrustedHosts.any { saved -> clean == saved || clean.endsWith(".$saved") }
+    }
+
     fun shouldBlockRequest(request: WebResourceRequest): Boolean {
         val url = request.url.toString().lowercase()
         val host = request.url.host?.lowercase() ?: return false
+
+        if (isCustomTrustedHost(host)) {
+            return false
+        }
 
         if (BLOCKED_HOST_KEYWORDS.any { host.contains(it.lowercase()) }) {
             return true
@@ -87,6 +106,13 @@ object AdBlocker {
     }
 
     private val TRUSTED_PLAYER_HOSTS = listOf(
+        "playcdn.de",
+        "videonode.de",
+        "mfw09.org",
+        "abyssplayer.com",
+        "abysscdn.com",
+        "hownetwork.xyz",
+        "emturbovid.com",
         "vidlink.pro",
         "cinesrc.st",
         "videasy.net",
@@ -94,10 +120,13 @@ object AdBlocker {
         "2embed.cc",
         "vidsrc.to",
         "vidsrc.su",
+        "vidsrc.net",
+        "vidsrc.me",
         "vixsrc.to",
         "peestream.in",
         "cinezo.live",
         "multiembed.mov",
+        "streamingnow.mov",
         "moviesapi.club",
         "vidsrc.sh",
         "vidsrc.cc",
@@ -108,6 +137,8 @@ object AdBlocker {
         "punkflix.net",
         "flikhub.net",
         "autoembed.cc",
+        "autoembed.co",
+        "autoembed.me",
         "vidfast.vc",
         "moviesapi.to"
     )
@@ -125,8 +156,8 @@ object AdBlocker {
         }
         val host = parsed.host?.lowercase() ?: return false
 
-        // Sentiasa benarkan host pemain video yang dipercayai
-        if (TRUSTED_PLAYER_HOSTS.any { host.contains(it) }) {
+        // Sentiasa benarkan host tersuai pengguna & host pemain video yang dipercayai
+        if (isCustomTrustedHost(host) || TRUSTED_PLAYER_HOSTS.any { host.contains(it) }) {
             return true
         }
 
